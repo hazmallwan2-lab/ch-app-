@@ -1,0 +1,38 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main, master ]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack project and apply fixes
+        run: |
+          mkdir src_unpacked
+          unzip -q remix-*.zip -d src_unpacked
+          ROOT=$(dirname "$(find src_unpacked -name gradlew | head -1)")
+          unzip -qo all-fixes-v2.zip -d "$ROOT"
+          echo "ROOT=$ROOT" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Build debug APK
+        working-directory: ${{ env.ROOT }}
+        run: |
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app-debug-apk
+          path: ${{ env.ROOT }}/app/build/outputs/apk/debug/*.apk
